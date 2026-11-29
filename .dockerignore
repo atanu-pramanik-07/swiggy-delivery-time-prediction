@@ -1,0 +1,55 @@
+# Virtual environments & Python caches
+myenv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secrets & local environment files
+.env
+.env.*
+
+# Git, GitHub, DVC, and Docker metadata
+.git/
+.gitignore
+.github/
+.dvc/
+.dvcignore
+dvc.yaml
+dvc.lock
+Dockerfile
+.dockerignore
+
+# Data, notebooks, docs, reports, and training code
+data/
+docs/
+notebooks/
+references/
+reports/
+src/
+tests/
+
+# Exclude all model artifacts except the preprocessor needed by app.py
+models/*
+!models/preprocessor.joblib
+
+# Exclude other scripts if only data_clean.py is needed
+scripts/*
+!scripts/data_clean.py
+
+# Dev/project config and non-Docker requirements
+LICENSE
+Makefile
+README.md
+params.yaml
+requirements.txt
+requirements-dev.txt
+setup.py
+test_environment.py
+tox.ini
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
