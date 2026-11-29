@@ -18,7 +18,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-TARGET: str = "time_taken"
+TARGET: str = "time_taken" 
 REPO_OWNER: str = "atanu-pramanik-07"
 REPO_NAME: str = "swiggy-delivery-time-prediction"
 MLFLOW_TRACKING_URI: str = (
