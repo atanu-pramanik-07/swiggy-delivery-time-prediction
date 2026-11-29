@@ -27,6 +27,7 @@ df = df[
 ]
 
 # Sample one valid row for testing
+
 sample_row = df.sample(1)
 target_col = sample_row.columns[-1]
 print("The target value is", sample_row[target_col].item().replace("(min) ", ""))

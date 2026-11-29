@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import dagshub
@@ -6,78 +7,64 @@ import joblib
 import mlflow
 import pandas as pd
 import pytest
-from mlflow import MlflowClient
 from sklearn.metrics import mean_absolute_error
 from sklearn.pipeline import Pipeline
 
-dagshub.init(
-    repo_owner="atanu-pramanik-07",
-    repo_name="swiggy-delivery-time-prediction",
-    mlflow=True,
-)
-mlflow.set_tracking_uri(
-    "https://dagshub.com/atanu-pramanik-07/swiggy-delivery-time-prediction.mlflow"
-)
+TRACKING_URI = "https://dagshub.com/atanu-pramanik-07/swiggy-delivery-time-prediction.mlflow"
+ROOT_PATH = Path(__file__).parent.parent
 
 
-def load_model_information(file_path):
-    with open(file_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+@pytest.fixture(scope="module", autouse=True)
+def setup_mlflow():
+    if os.getenv("MLFLOW_TRACKING_USERNAME") and os.getenv("MLFLOW_TRACKING_PASSWORD"):
+        mlflow.set_tracking_uri(TRACKING_URI)
+    else:
+        dagshub.init(
+            repo_owner="atanu-pramanik-07",
+            repo_name="swiggy-delivery-time-prediction",
+            mlflow=True,
+        )
 
 
-def load_transformer(transformer_path):
-    return joblib.load(transformer_path)
+@pytest.fixture(scope="module")
+def model_name():
+    run_info_path = ROOT_PATH / "run_information.json"
+    with open(run_info_path, "r", encoding="utf-8") as f:
+        return json.load(f)["model_name"]
 
 
-def get_active_stage(model_name: str) -> str:
-    client = MlflowClient()
-    if client.get_latest_versions(name=model_name, stages=["Staging"]):
-        return "Staging"
-    if client.get_latest_versions(name=model_name, stages=["Production"]):
-        return "Production"
-    raise ValueError(f"No model found in Staging or Production for '{model_name}'")
+@pytest.fixture(scope="module")
+def model_pipe(model_name):
+    stage = "Staging"
+    model_path = f"models:/{model_name}/{stage}"
+    model = mlflow.sklearn.load_model(model_path)
 
+    preprocessor_path = ROOT_PATH / "models" / "preprocessor.joblib"
+    preprocessor = joblib.load(preprocessor_path)
 
-# Set model name and resolve active stage
-model_name = load_model_information("run_information.json")["model_name"]
-stage = get_active_stage(model_name)
-
-# Load the latest model from model registry
-model_path = f"models:/{model_name}/{stage}"
-model = mlflow.sklearn.load_model(model_path)
-
-# Set paths and load preprocessor
-root_path = Path(__file__).parent.parent
-preprocessor_path = root_path / "models" / "preprocessor.joblib"
-preprocessor = load_transformer(preprocessor_path)
-
-# Build the model pipeline
-model_pipe = Pipeline(
-    steps=[
+    return Pipeline(steps=[
         ("preprocess", preprocessor),
         ("regressor", model),
-    ]
-)
-
-test_data_path = root_path / "data" / "interim" / "test.csv"
+    ])
 
 
-@pytest.mark.parametrize(
-    argnames="model_pipe, test_data_path, threshold_error",
-    argvalues=[(model_pipe, test_data_path, 5)],
-)
-def test_model_performance(model_pipe, test_data_path, threshold_error):
-    df = pd.read_csv(test_data_path)
-    df.dropna(inplace=True)
-
+@pytest.fixture(scope="module")
+def test_data():
+    test_data_path = ROOT_PATH / "data" / "interim" / "test.csv"
+    df = pd.read_csv(test_data_path).dropna()
     X = df.drop(columns=["time_taken"])
     y = df["time_taken"]
+    return X, y
 
+
+@pytest.mark.parametrize("threshold_error", [5])
+def test_model_performance(model_name, model_pipe, test_data, threshold_error):
+    X, y = test_data
     y_pred = model_pipe.predict(X)
     mean_error = mean_absolute_error(y, y_pred)
 
-    assert (
-        mean_error <= threshold_error
-    ), f"The model does not pass the performance threshold of {threshold_error} minutes"
-    print(f"The avg error is {mean_error:.4f} ({stage})")
+    assert mean_error <= threshold_error, (
+        f"MAE {mean_error:.2f} exceeds threshold of {threshold_error} minutes"
+    )
+    print(f"The avg error is {mean_error:.2f}")
     print(f"The {model_name} model passed the performance test")

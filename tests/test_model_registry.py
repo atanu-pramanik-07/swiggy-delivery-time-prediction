@@ -1,41 +1,39 @@
 import json
+import os
 import dagshub
 import mlflow
 import pytest
 from mlflow import MlflowClient
 
-dagshub.init(
-    repo_owner="atanu-pramanik-07",
-    repo_name="swiggy-delivery-time-prediction",
-    mlflow=True,
-)
-mlflow.set_tracking_uri(
-    "https://dagshub.com/atanu-pramanik-07/swiggy-delivery-time-prediction.mlflow"
-)
+TRACKING_URI = "https://dagshub.com/atanu-pramanik-07/swiggy-delivery-time-prediction.mlflow"
 
 
-def load_model_information(file_path):
-    with open(file_path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-model_name = load_model_information("run_information.json")["model_name"]
-
-
-def test_load_model_from_registry():
-    client = MlflowClient()
-
-    staging_versions = client.get_latest_versions(name=model_name, stages=["Staging"])
-    prod_versions = client.get_latest_versions(name=model_name, stages=["Production"])
-
-    if staging_versions:
-        stage = "Staging"
-        latest_version = staging_versions[0].version
-    elif prod_versions:
-        stage = "Production"
-        latest_version = prod_versions[0].version
+@pytest.fixture(scope="module", autouse=True)
+def setup_mlflow():
+    # In CI, use MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD to avoid interactive login
+    if os.getenv("MLFLOW_TRACKING_USERNAME") and os.getenv("MLFLOW_TRACKING_PASSWORD"):
+        mlflow.set_tracking_uri(TRACKING_URI)
     else:
-        pytest.fail(f"No model found in Staging or Production for '{model_name}'")
+        dagshub.init(
+            repo_owner="atanu-pramanik-07",
+            repo_name="swiggy-delivery-time-prediction",
+            mlflow=True,
+        )
+
+
+@pytest.fixture(scope="module")
+def model_name():
+    with open("run_information.json", "r", encoding="utf-8") as f:
+        return json.load(f)["model_name"]
+
+
+@pytest.mark.parametrize("stage", ["Staging"])
+def test_load_model_from_registry(model_name, stage):
+    client = MlflowClient()
+    latest_versions = client.get_latest_versions(name=model_name, stages=[stage])
+    latest_version = latest_versions[0].version if latest_versions else None
+
+    assert latest_version is not None, f"No model found at '{stage}' stage for '{model_name}'"
 
     model_path = f"models:/{model_name}/{stage}"
     model = mlflow.sklearn.load_model(model_path)

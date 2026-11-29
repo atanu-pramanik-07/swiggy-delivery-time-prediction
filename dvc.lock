@@ -103,16 +103,16 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: 6518f58b9f7ad7b5d8287e83071083d3
-      size: 134626568
+      md5: dfd87b0a95460897d6998dc11cb2498d
+      size: 134745368
     - path: models/power_transformer.joblib
       hash: md5
       md5: a044a12cce75b7234b2c74612ab8b014
       size: 805
     - path: models/stacking_regressor.joblib
       hash: md5
-      md5: 861f815c1358ccd5820c762e6e6b4729
-      size: 134620938
+      md5: 723551beaf84aa81c89274abc853aac1
+      size: 134739738
   evaluation:
     cmd: python src/models/evaluation.py
     deps:
@@ -126,8 +126,8 @@ stages:
       size: 4062827
     - path: models/model.joblib
       hash: md5
-      md5: 6518f58b9f7ad7b5d8287e83071083d3
-      size: 134626568
+      md5: dfd87b0a95460897d6998dc11cb2498d
+      size: 134745368
     - path: src/models/evaluation.py
       hash: md5
       md5: f5253bdb1974f7fe1eb63cb07679875c
@@ -135,14 +135,14 @@ stages:
     outs:
     - path: run_information.json
       hash: md5
-      md5: c8891ee448183804ce0fbbb8cc28650c
+      md5: 8f13c071d31b90bea37927baf744e69a
       size: 284
   register_model:
     cmd: python src/models/register_model.py
     deps:
     - path: run_information.json
       hash: md5
-      md5: c8891ee448183804ce0fbbb8cc28650c
+      md5: 8f13c071d31b90bea37927baf744e69a
       size: 284
     - path: src/models/register_model.py
       hash: md5
