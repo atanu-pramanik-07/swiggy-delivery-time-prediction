@@ -3,6 +3,12 @@ name: CI-CD
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - '*.gif'
+      - '*.png'
+      - '*.jpg'
+      - 'docs/**'
 
 jobs:
   CI-CD:
@@ -69,3 +75,18 @@ jobs:
         if: success()
         run: |
           docker push ${{ secrets.DOCKER_HUB_USERNAME }}/swiggy-delivery-app:latest
+
+      - name: Deploy to EC2
+        if: success()
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            docker pull ${{ secrets.DOCKER_HUB_USERNAME }}/swiggy-delivery-app:latest
+            docker stop swiggy-app || true
+            docker rm swiggy-app || true
+            docker run -d --restart unless-stopped -p 80:8000 --name swiggy-app \
+              -e DAGSHUB_USER_TOKEN=${{ secrets.DAGSHUB_TOKEN }} \
+              ${{ secrets.DOCKER_HUB_USERNAME }}/swiggy-delivery-app:latest
