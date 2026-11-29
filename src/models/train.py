@@ -193,7 +193,7 @@ def main() -> None:
         stacking_model = model.regressor_
         transformer = model.transformer_
 
-        # Save the full wrapped model
+        # Save the full wrapped model 
         model_filename = "model.joblib"
         save_model(
             model=model,
